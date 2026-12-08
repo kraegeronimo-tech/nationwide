@@ -109,3 +109,62 @@ export function statusMeta(value) {
 }
 
 export const FIRST_MONTH = '2025-09';
+
+// ─── Income (money in) ──────────────────────────────────
+
+export const MONEY_IN = '#157A5B';
+
+export const INCOME_GROUPS = [
+  {
+    label: 'Trading income',
+    trading: true,
+    items: [
+      ['card_sales', 'Card & EFTPOS takings'],
+      ['stripe', 'Stripe (online bookings)'],
+      ['bookings', 'Guest payments & deposits'],
+      ['cash_deposit', 'Cash banked'],
+      ['grant', 'Grants & subsidies'],
+      ['public_trustee', 'Public Trustee'],
+      ['refund_in', 'Refunds from suppliers'],
+      ['other', 'Other income'],
+    ],
+  },
+  {
+    label: 'Not income (money put in or moved)',
+    trading: false,
+    items: [
+      ['owner_funds', 'Money put in by owners'],
+      ['loan_in', 'Loans in'],
+      ['transfer_in', 'Transfers between NPI accounts'],
+      ['unclear', 'Not sure yet (not counted)'],
+    ],
+  },
+];
+
+const INC_MAP = {};
+for (const g of INCOME_GROUPS) {
+  for (const [value, label] of g.items) INC_MAP[value] = { value, label, group: g.label, trading: g.trading };
+}
+
+/** Unknown income categories are treated as "other" (Other income). */
+export const incKey = (value) => (INC_MAP[value] ? value : 'other');
+export const incLabel = (value) => INC_MAP[incKey(value)].label;
+export const incGroup = (value) => INC_MAP[incKey(value)].group;
+/** True when the money counts as income for profit (not owner money, loans or transfers). */
+export const isTrading = (value) => INC_MAP[incKey(value)].trading;
+
+export const INCOME_STATUSES = [
+  { value: 'received', label: 'Received', color: MONEY_IN },
+  { value: 'invoiced', label: 'Still to come in', color: '#C98A0B' },
+];
+export const incomeStatusMeta = (v) => INCOME_STATUSES.find((s) => s.value === v) || INCOME_STATUSES[0];
+
+export const METHOD_OPTIONS = [
+  'EFTPOS / card',
+  'Stripe',
+  'Bank transfer',
+  'Cash',
+  'Cheque',
+  'Direct deposit',
+  'Other',
+];

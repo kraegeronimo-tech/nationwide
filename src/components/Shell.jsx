@@ -4,18 +4,20 @@ import BusinessTags from './BusinessTags';
 import { Wordmark } from './Login';
 import { Button, Spinner, cx } from './ui';
 import {
-  IconOverview, IconBills, IconSuppliers, IconReport, IconPlus, IconLogout, IconRefresh,
+  IconOverview, IconBills, IconIncome, IconSuppliers, IconReport, IconPlus, IconLogout, IconRefresh,
 } from './Icons';
 
 const NAV = [
   { page: 'overview', label: 'Overview', Icon: IconOverview },
   { page: 'bills', label: 'Bills', Icon: IconBills },
+  { page: 'income', label: 'Income', Icon: IconIncome },
   { page: 'suppliers', label: 'Suppliers', Icon: IconSuppliers },
   { page: 'report', label: 'Report', Icon: IconReport },
 ];
 
 export default function Shell({ page, onLogout, tagTotals, loading, children }) {
-  const { isAdmin, biz, setBiz, openForm, reload } = useApp();
+  const { isAdmin, biz, setBiz, openForm, openIncomeForm, reload } = useApp();
+  const onIncome = page === 'income';
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -45,10 +47,16 @@ export default function Shell({ page, onLogout, tagTotals, loading, children }) 
           })}
         </nav>
         {isAdmin && (
-          <Button variant="primary" className="mt-6" onClick={() => openForm()}>
-            <IconPlus className="size-4" />
-            Add a bill
-          </Button>
+          <div className="mt-6 flex flex-col gap-2">
+            <Button variant="primary" onClick={() => openForm()}>
+              <IconPlus className="size-4" />
+              Add a bill
+            </Button>
+            <Button variant="secondary" onClick={() => openIncomeForm()} className="text-moneyin">
+              <IconPlus className="size-4" />
+              Add income
+            </Button>
+          </div>
         )}
         <div className="mt-auto space-y-1 border-t border-line pt-4 text-sm">
           <p className="px-3 pb-2 text-muted">
@@ -96,10 +104,10 @@ export default function Shell({ page, onLogout, tagTotals, loading, children }) 
               <IconLogout className="size-5" />
             </button>
             {isAdmin && (
-              <Button variant="primary" size="sm" onClick={() => openForm()}>
+              <Button variant="primary" size="sm" onClick={() => (onIncome ? openIncomeForm() : openForm())}>
                 <IconPlus className="size-4" />
                 <span className="min-[430px]:hidden">Add</span>
-                <span className="hidden min-[430px]:inline">Add a bill</span>
+                <span className="hidden min-[430px]:inline">{onIncome ? 'Add income' : 'Add a bill'}</span>
               </Button>
             )}
           </div>
@@ -115,7 +123,7 @@ export default function Shell({ page, onLogout, tagTotals, loading, children }) 
         {/* Mobile bottom nav */}
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           {NAV.map(({ page: p, label, Icon }) => {
             const active = p === page;

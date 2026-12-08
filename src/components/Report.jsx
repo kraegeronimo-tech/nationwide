@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../lib/store';
 import { bizMeta, FIRST_MONTH } from '../lib/constants';
-import { byBusiness, isOwing, rowsToCsv, downloadText, sum, sumGst } from '../lib/data';
+import { byBusiness, isOwing, rowsToCsv, incomeToCsv, downloadText, sum, sumGst } from '../lib/data';
 import { dateLabel, lastDayOfMonth, money, monthLabel, monthRange, pctLabel, plural, thisMonthKey, todayISO } from '../lib/format';
 import CategoryBreakdown from './CategoryBreakdown';
+import InOut from './InOut';
 import { ToPay } from './Overview';
 import { Button, Input, PageTitle, Section, Select, Spinner, cx } from './ui';
 import { IconDownload, IconReport } from './Icons';
@@ -47,7 +48,7 @@ function quarterList() {
 }
 
 export default function Report() {
-  const { visible, biz, notify } = useApp();
+  const { visible, visibleIncome, income, biz, notify } = useApp();
   const months = useMemo(() => monthRange(FIRST_MONTH, thisMonthKey()).reverse(), []);
   const quarters = useMemo(quarterList, []);
   const [mode, setMode] = useState('month');
@@ -75,16 +76,20 @@ export default function Report() {
     () => visible.filter((r) => r.invoice_date && r.invoice_date >= period.from && r.invoice_date <= period.to),
     [visible, period],
   );
+  const incRows = useMemo(
+    () => visibleIncome.filter((r) => r.received_date && r.received_date >= period.from && r.received_date <= period.to),
+    [visibleIncome, period],
+  );
   const total = sum(rows);
   const owing = sum(rows.filter(isOwing));
   const bizLabel = biz === 'all' ? 'All businesses' : bizMeta(biz).label;
-  const fileBase = `npi-spending-${period.from}-to-${period.to}-${biz === 'all' ? 'all' : biz}`;
+  const fileBase = `npi-report-${period.from}-to-${period.to}-${biz === 'all' ? 'all' : biz}`;
 
   const downloadPdf = async () => {
     setMaking(true);
     try {
       const { buildReportPdf } = await import('../lib/pdf');
-      const doc = buildReportPdf({ rows, period, bizLabel, showBusinessTable: biz === 'all' });
+      const doc = buildReportPdf({ rows, incomeRows: incRows, period, bizLabel, showBusinessTable: biz === 'all' });
       doc.save(`${fileBase}.pdf`);
     } catch (err) {
       notify(`Couldn’t make the PDF: ${err.message}`, 'error');
@@ -97,12 +102,16 @@ export default function Report() {
     <div className="space-y-8">
       <PageTitle
         title="Report"
-        sub="Pick a period. The business tags above choose which business."
+        sub="Money in and money out for a period. The business tags above choose which business."
         actions={
           <>
-            <Button onClick={() => downloadText(rowsToCsv(rows), `${fileBase}.csv`)} disabled={!rows.length}>
+            <Button onClick={() => downloadText(rowsToCsv(rows), `${fileBase}-bills.csv`)} disabled={!rows.length}>
               <IconDownload className="size-4" />
-              CSV
+              Bills CSV
+            </Button>
+            <Button onClick={() => downloadText(incomeToCsv(incRows), `${fileBase}-income.csv`)} disabled={!incRows.length}>
+              <IconDownload className="size-4" />
+              Income CSV
             </Button>
             <Button variant="primary" onClick={downloadPdf} disabled={making}>
               {making ? <Spinner className="size-4" /> : <IconReport className="size-4" />}
@@ -182,17 +191,25 @@ export default function Report() {
           <Stat k="Paid" v={money(total - owing)} />
           <Stat k="Still owing" v={owing ? money(owing) : 'Nothing'} tone={owing ? 'text-owing' : 'text-paid'} />
         </dl>
-        <p className="mt-2 text-sm text-muted">{plural(rows.length, 'bill')} in this period</p>
+        <p className="mt-2 text-sm text-muted">
+          {plural(rows.length, 'bill')} and {plural(incRows.length, 'income entry', 'income entries')} in this period
+        </p>
       </section>
+
+      <InOut bills={rows} income={incRows} biz={biz} hasIncome={income.length > 0} title="Money in vs money out in this period" />
 
       {biz === 'all' && <BusinessTable rows={rows} />}
 
       <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <Section title="By category">
+        <Section title="Spending by category">
           <CategoryBreakdown rows={rows} />
         </Section>
         <ToPay rows={rows} limit={Infinity} title="Still owing from this period" />
       </div>
+
+      <Section title="Income by category" aside="Owner money, loans and transfers are shown but not counted">
+        <CategoryBreakdown rows={incRows} income />
+      </Section>
     </div>
   );
 }
@@ -211,7 +228,7 @@ function BusinessTable({ rows }) {
   const total = sum(rows);
   const owing = sum(rows.filter(isOwing));
   return (
-    <Section title="By business">
+    <Section title="Spending by business">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] text-left text-sm">
           <thead className="border-b border-line text-muted">

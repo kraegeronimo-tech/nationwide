@@ -29,6 +29,12 @@ export const IconBills = (p) => (
     <path d="M9 8h6M9 12h6M9 16h3" />
   </Svg>
 );
+export const IconIncome = (p) => (
+  <Svg {...p}>
+    <path d="M12 3v11M7.5 9.5L12 14l4.5-4.5" />
+    <path d="M4 14v5h16v-5" />
+  </Svg>
+);
 export const IconSuppliers = (p) => (
   <Svg {...p}>
     <path d="M3 9l1.5-5h15L21 9" />

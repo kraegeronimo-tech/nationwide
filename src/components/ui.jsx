@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { bizMeta, statusMeta, CATEGORY_GROUPS } from '../lib/constants';
+import { bizMeta, statusMeta, CATEGORY_GROUPS, INCOME_GROUPS, incomeStatusMeta } from '../lib/constants';
 
 export function cx(...parts) {
   return parts.filter(Boolean).join(' ');
@@ -199,5 +199,45 @@ export function Confirm({ open, title, children, confirmLabel = 'Delete', onConf
         </div>
       </div>
     </div>
+  );
+}
+
+/** <option>s for a grouped income category select. */
+export function IncomeCategoryOptions() {
+  return INCOME_GROUPS.map((g) => (
+    <optgroup key={g.label} label={g.label}>
+      {g.items.map(([v, l]) => (
+        <option key={v} value={v}>
+          {l}
+        </option>
+      ))}
+    </optgroup>
+  ));
+}
+
+export function IncomeStatusBadge({ status, className }) {
+  const s = incomeStatusMeta(status);
+  return (
+    <span
+      className={cx('inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap', className)}
+      style={{ color: s.color }}
+    >
+      <span
+        className={cx('inline-block size-2 rounded-full', status === 'invoiced' ? 'ring-2 ring-offset-1' : '')}
+        style={{ background: s.color, '--tw-ring-color': `${s.color}33` }}
+      />
+      {s.label}
+    </span>
+  );
+}
+
+/** Money with a minus sign and red when below zero (used for profit). */
+export function Profit({ value, className }) {
+  const neg = value < -0.004;
+  return (
+    <span className={cx('tabular-nums', neg ? 'text-overdue' : 'text-moneyin', className)}>
+      {neg ? '−' : ''}
+      {new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(Math.abs(value))}
+    </span>
   );
 }

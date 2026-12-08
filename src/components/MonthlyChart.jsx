@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { BUSINESSES, FIRST_MONTH } from '../lib/constants';
-import { byMonth } from '../lib/data';
+import { BUSINESSES, FIRST_MONTH, MONEY_IN } from '../lib/constants';
+import { byMonth, incomeByMonth } from '../lib/data';
 import { money, moneyAxis, monthLabel, monthRange, monthShort, thisMonthKey, monthKey } from '../lib/format';
-import { cx } from './ui';
+import { Profit, cx } from './ui';
+
+const OUT = '#12343B';
 
 function niceStep(raw) {
   if (raw <= 0) return 1;
@@ -12,19 +14,27 @@ function niceStep(raw) {
   return m * pow;
 }
 
-/** Stacked monthly spend by business, from the first month to now. */
-export default function MonthlyChart({ rows, biz }) {
+/**
+ * Monthly chart from the first month to now.
+ * mode 'spend' = spending stacked by business; mode 'inout' = money in vs money out side by side.
+ */
+export default function MonthlyChart({ rows, income = [], biz, mode = 'spend' }) {
   const data = useMemo(() => byMonth(rows), [rows]);
+  const inData = useMemo(() => incomeByMonth(income), [income]);
+  const inout = mode === 'inout';
   const months = useMemo(() => {
-    const keys = rows.map((r) => monthKey(r.invoice_date)).filter(Boolean).sort();
+    const keys = [
+      ...rows.map((r) => monthKey(r.invoice_date)),
+      ...income.map((r) => monthKey(r.received_date)),
+    ].filter(Boolean).sort();
     const first = keys[0] && keys[0] < FIRST_MONTH ? keys[0] : FIRST_MONTH;
     const now = thisMonthKey();
     const last = keys.length && keys[keys.length - 1] > now ? keys[keys.length - 1] : now;
     return monthRange(first, last);
-  }, [rows]);
+  }, [rows, income]);
   const [active, setActive] = useState(null);
 
-  const max = Math.max(0, ...months.map((m) => data[m]?.total || 0));
+  const max = Math.max(0, ...months.map((m) => Math.max(data[m]?.total || 0, inout ? inData[m] || 0 : 0)));
   const step = niceStep(max / 4);
   const top = Math.max(step, Math.ceil(max / step) * step);
   const ticks = [];
@@ -33,15 +43,38 @@ export default function MonthlyChart({ rows, biz }) {
   const shown = active ?? months[months.length - 1];
   const shownData = data[shown] || { total: 0 };
   const series = biz === 'all' ? BUSINESSES : BUSINESSES.filter((b) => b.value === biz);
-  const avg = months.length ? months.reduce((s, m) => s + (data[m]?.total || 0), 0) / months.length : 0;
+  const shownIn = inData[shown] || 0;
+  const avg = inout ? 0 : months.length ? months.reduce((s, m) => s + (data[m]?.total || 0), 0) / months.length : 0;
 
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 px-5 pt-4">
-        <p className="text-sm text-muted">
-          <span className="font-display text-base font-semibold text-ink">{monthLabel(shown, true)}</span>{' '}
-          <span className="ml-1 text-ink tabular-nums">{money(shownData.total)}</span>
-        </p>
+        {inout ? (
+          <p className="text-sm text-muted">
+            <span className="font-display text-base font-semibold text-ink">{monthLabel(shown, true)}</span>{' '}
+            <span className="ml-1">profit or loss</span>{' '}
+            <Profit value={shownIn - (shownData.total || 0)} className="font-medium" />
+          </p>
+        ) : (
+          <p className="text-sm text-muted">
+            <span className="font-display text-base font-semibold text-ink">{monthLabel(shown, true)}</span>{' '}
+            <span className="ml-1 text-ink tabular-nums">{money(shownData.total)}</span>
+          </p>
+        )}
+        {inout ? (
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <li className="flex items-center gap-1.5">
+              <span className="inline-block size-2.5 rounded-[2px]" style={{ background: MONEY_IN }} />
+              <span className="text-muted">Money in</span>
+              <span className="text-moneyin tabular-nums">{money(shownIn)}</span>
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="inline-block size-2.5 rounded-[2px]" style={{ background: OUT }} />
+              <span className="text-muted">Money out</span>
+              <span className="tabular-nums">{money(shownData.total || 0)}</span>
+            </li>
+          </ul>
+        ) : (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {series.map((b) => (
             <li key={b.value} className="flex items-center gap-1.5">
@@ -51,6 +84,7 @@ export default function MonthlyChart({ rows, biz }) {
             </li>
           ))}
         </ul>
+        )}
       </div>
 
       <div className="relative mt-4 mr-4 ml-14 h-56 sm:ml-16">
@@ -89,7 +123,11 @@ export default function MonthlyChart({ rows, biz }) {
                 onMouseEnter={() => setActive(m)}
                 onFocus={() => setActive(m)}
                 onClick={() => setActive(m)}
-                aria-label={`${monthLabel(m, true)}: ${money(d.total)}`}
+                aria-label={
+                  inout
+                    ? `${monthLabel(m, true)}: money in ${money(inData[m] || 0)}, money out ${money(d.total)}`
+                    : `${monthLabel(m, true)}: ${money(d.total)}`
+                }
                 aria-pressed={isOn}
                 className="group relative flex h-full min-w-0 flex-1 flex-col-reverse rounded-t-[3px] focus-visible:outline-offset-1"
               >
@@ -97,7 +135,19 @@ export default function MonthlyChart({ rows, biz }) {
                   aria-hidden="true"
                   className={cx('absolute inset-0 rounded-t-[3px]', isOn ? 'bg-wash' : 'group-hover:bg-page')}
                 />
-                {series.map((b) => {
+                {inout && (
+                  <span aria-hidden="true" className="relative flex h-full w-full items-end gap-px">
+                    <span
+                      className="block flex-1 rounded-t-[3px]"
+                      style={{ height: `${((inData[m] || 0) / top) * 100}%`, background: MONEY_IN }}
+                    />
+                    <span
+                      className="block flex-1 rounded-t-[3px]"
+                      style={{ height: `${((d.total || 0) / top) * 100}%`, background: OUT }}
+                    />
+                  </span>
+                )}
+                {!inout && series.map((b) => {
                   const v = d[b.value] || 0;
                   if (!v) return null;
                   return (

@@ -1,4 +1,4 @@
-import { BUSINESSES, CATEGORY_GROUPS, catKey, catLabel, bizMeta } from './constants';
+import { BUSINESSES, CATEGORY_GROUPS, INCOME_GROUPS, catKey, catLabel, bizMeta, incKey, incLabel, isTrading } from './constants';
 import { num, monthKey, todayISO } from './format';
 
 export const isOwing = (r) => r.status === 'unpaid' || r.status === 'overdue';
@@ -162,6 +162,103 @@ export function sortRows(rows, key, dir) {
     category: (r) => catLabel(r.category),
     status: (r) => ({ overdue: 0, unpaid: 1, paid: 2 })[r.status] ?? 3,
   }[key] || ((r) => r.invoice_date || '');
+  return [...rows].sort((a, b) => {
+    const va = get(a);
+    const vb = get(b);
+    if (va < vb) return -1 * m;
+    if (va > vb) return 1 * m;
+    return (b.created_at || '').localeCompare(a.created_at || '');
+  });
+}
+
+// ─── Income (money in) ──────────────────────────────────
+
+export const trading = (rows) => rows.filter((r) => isTrading(r.category));
+export const isInvoiced = (r) => r.status === 'invoiced';
+
+/** Profit summary for a set of bills + income. Income counts trading money only. */
+export function inOut(bills, income) {
+  const t = trading(income);
+  const moneyIn = sum(t);
+  const out = sum(bills);
+  return {
+    moneyIn,
+    received: sum(t.filter((r) => !isInvoiced(r))),
+    toCome: sum(t.filter(isInvoiced)),
+    out,
+    profit: moneyIn - out,
+    notIncome: sum(income.filter((r) => !isTrading(r.category))),
+  };
+}
+
+/** Per business: income (trading), spending, profit, still to come in. */
+export function inOutByBusiness(bills, income) {
+  return BUSINESSES.map((b) => {
+    const s = inOut(
+      bills.filter((r) => r.business_unit === b.value),
+      income.filter((r) => r.business_unit === b.value),
+    );
+    return { ...b, ...s };
+  });
+}
+
+/** Income grouped like INCOME_GROUPS; empty categories removed. */
+export function incomeByCategoryGrouped(rows) {
+  const totals = {};
+  const counts = {};
+  for (const r of rows) {
+    const k = incKey(r.category);
+    totals[k] = (totals[k] || 0) + num(r.amount);
+    counts[k] = (counts[k] || 0) + 1;
+  }
+  return INCOME_GROUPS.map((g) => {
+    const items = g.items
+      .filter(([v]) => totals[v])
+      .map(([v, label]) => ({ value: v, label, total: totals[v], count: counts[v] }))
+      .sort((a, b) => b.total - a.total);
+    return { label: g.label, trading: g.trading, total: items.reduce((s, i) => s + i.total, 0), items };
+  }).filter((g) => g.items.length);
+}
+
+/** Map of monthKey -> trading income total, by received_date. */
+export function incomeByMonth(rows) {
+  const out = {};
+  for (const r of trading(rows)) {
+    const k = monthKey(r.received_date);
+    if (!k) continue;
+    out[k] = (out[k] || 0) + num(r.amount);
+  }
+  return out;
+}
+
+export function incomeToCsv(rows) {
+  const head = [
+    'Date', 'From', 'Reference', 'Description', 'Business', 'Category', 'Counts as income',
+    'Amount (incl GST)', 'GST', 'Method', 'Status', 'Notes', 'File link',
+  ];
+  const lines = [head.join(',')];
+  for (const r of rows) {
+    lines.push(
+      [
+        r.received_date, r.source, r.reference, r.description,
+        bizMeta(r.business_unit).label, incLabel(r.category), isTrading(r.category) ? 'yes' : 'no',
+        num(r.amount).toFixed(2), r.gst_amount === null || r.gst_amount === undefined ? '' : num(r.gst_amount).toFixed(2),
+        r.method, r.status === 'invoiced' ? 'still to come in' : 'received', r.notes, r.file_url,
+      ].map(csvCell).join(','),
+    );
+  }
+  return '﻿' + lines.join('\r\n');
+}
+
+export function sortIncome(rows, key, dir) {
+  const m = dir === 'asc' ? 1 : -1;
+  const get = {
+    date: (r) => r.received_date || '',
+    source: (r) => (r.source || '').toLowerCase(),
+    amount: (r) => num(r.amount),
+    category: (r) => incLabel(r.category),
+    status: (r) => (r.status === 'invoiced' ? 0 : 1),
+  }[key] || ((r) => r.received_date || '');
   return [...rows].sort((a, b) => {
     const va = get(a);
     const vb = get(b);

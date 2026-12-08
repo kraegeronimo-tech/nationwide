@@ -15,7 +15,7 @@ export function Wordmark({ compact = false }) {
         <rect x="14" y="20" width="11" height="3" rx="1" fill="#E0762B" />
       </svg>
       <div className="leading-tight">
-        <div className="font-display text-lg font-bold text-ink">NPI Spending</div>
+        <div className="font-display text-lg font-bold text-ink">NPI Money In &amp; Out</div>
         <div className={compact ? 'hidden text-xs text-muted sm:block' : 'text-xs text-muted'}>
           Nationwide Projects Investments
         </div>

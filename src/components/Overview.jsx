@@ -6,11 +6,13 @@ import { dateLabel, money, monthKey, monthLabel, pct, pctLabel, plural, shiftMon
 import { go, hrefFor } from '../lib/route';
 import MonthlyChart from './MonthlyChart';
 import CategoryBreakdown from './CategoryBreakdown';
+import InOut from './InOut';
 import { Button, Empty, PageTitle, Section, Spinner, StatusBadge, cx } from './ui';
 import { IconCheck } from './Icons';
 
 export default function Overview() {
-  const { visible, biz, setBiz } = useApp();
+  const { visible, visibleIncome, income, biz, setBiz } = useApp();
+  const [chartMode, setChartMode] = useState('spend');
   const b = biz === 'all' ? null : bizMeta(biz);
 
   const stats = useMemo(() => {
@@ -76,10 +78,36 @@ export default function Overview() {
         />
       </section>
 
+      <InOut bills={visible} income={visibleIncome} biz={biz} hasIncome={income.length > 0} onPick={setBiz} />
+
       {biz === 'all' && <BusinessSplit rows={visible} onPick={setBiz} />}
 
-      <Section title="Spending each month" aside="Tap a month to see its split">
-        <MonthlyChart rows={visible} biz={biz} />
+      <Section
+        title={chartMode === 'inout' ? 'Money in vs out each month' : 'Spending each month'}
+        aside={
+          <div role="radiogroup" aria-label="Chart shows" className="inline-flex rounded-md bg-page p-0.5">
+            {[
+              ['spend', 'Spending'],
+              ['inout', 'In vs out'],
+            ].map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={chartMode === v}
+                onClick={() => setChartMode(v)}
+                className={cx(
+                  'rounded px-3 py-1 text-sm font-medium',
+                  chartMode === v ? 'bg-surface text-ink shadow-[0_1px_2px_rgba(18,52,59,0.15)]' : 'text-muted hover:text-ink',
+                )}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        <MonthlyChart rows={visible} income={visibleIncome} biz={biz} mode={chartMode} />
       </Section>
 
       <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">

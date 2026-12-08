@@ -10,6 +10,9 @@ import Overview from './components/Overview';
 import Bills from './components/Bills';
 import Suppliers from './components/Suppliers';
 import Report from './components/Report';
+import Income from './components/Income';
+import IncomeDetail from './components/IncomeDetail';
+import IncomeForm from './components/IncomeForm';
 import Drawer from './components/Drawer';
 import BillDetail from './components/BillDetail';
 import BillForm from './components/BillForm';
@@ -41,6 +44,8 @@ function Tracker({ role, onLogout }) {
   const route = useRoute();
   const isAdmin = role === 'admin';
   const [rows, setRows] = useState([]);
+  const [income, setIncome] = useState([]);
+  const [incomeError, setIncomeError] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [biz, setBizState] = useState(() => sessionStorage.getItem(BIZ_KEY) || 'all');
@@ -71,8 +76,15 @@ function Tracker({ role, onLogout }) {
     setLoading(true);
     setLoadError('');
     try {
-      const { invoices } = await api('list');
-      setRows(invoices || []);
+      const [bills, inc] = await Promise.allSettled([api('list'), api('income-list')]);
+      if (bills.status === 'rejected') throw bills.reason;
+      setRows(bills.value.invoices || []);
+      if (inc.status === 'fulfilled') {
+        setIncome(inc.value.income || []);
+        setIncomeError('');
+      } else {
+        setIncomeError(inc.reason?.message || 'Couldn’t load the income');
+      }
     } catch (err) {
       if (err.status === 401) return onLogout();
       setLoadError(err.message);
@@ -86,6 +98,7 @@ function Tracker({ role, onLogout }) {
   }, [load]);
 
   const replaceRow = (row) => setRows((rs) => rs.map((r) => (r.id === row.id ? row : r)));
+  const replaceIncome = (row) => setIncome((rs) => rs.map((r) => (r.id === row.id ? row : r)));
 
   const actions = useMemo(
     () => ({
@@ -102,6 +115,22 @@ function Tracker({ role, onLogout }) {
       async remove(id) {
         await api('delete', { method: 'DELETE', params: { id } }).catch(guard);
         setRows((rs) => rs.filter((r) => r.id !== id));
+      },
+      income: {
+        async create(payload) {
+          const res = await api('income-create', { method: 'POST', body: payload }).catch(guard);
+          setIncome((rs) => [res.income, ...rs]);
+          return res.income;
+        },
+        async update(id, fields) {
+          const res = await api('income-update', { method: 'PATCH', body: { id, ...fields } }).catch(guard);
+          replaceIncome(res.income);
+          return res.income;
+        },
+        async remove(id) {
+          await api('income-delete', { method: 'DELETE', params: { id } }).catch(guard);
+          setIncome((rs) => rs.filter((r) => r.id !== id));
+        },
       },
       /** Run a change over many bills, four at a time. Returns how many failed. */
       async bulk(ids, fn) {
@@ -130,6 +159,11 @@ function Tracker({ role, onLogout }) {
     [rows, biz],
   );
 
+  const visibleIncome = useMemo(
+    () => (biz === 'all' ? income : income.filter((r) => r.business_unit === biz)),
+    [income, biz],
+  );
+
   const tagTotals = useMemo(() => {
     const t = { all: sum(rows) };
     for (const b of BUSINESSES) t[b.value] = sum(rows.filter((r) => r.business_unit === b.value));
@@ -141,6 +175,9 @@ function Tracker({ role, onLogout }) {
     isAdmin,
     rows,
     visible,
+    income,
+    visibleIncome,
+    incomeError,
     biz,
     setBiz,
     actions,
@@ -148,10 +185,23 @@ function Tracker({ role, onLogout }) {
     reload: load,
     openBill: (id) => setPanel({ mode: 'view', id }),
     openForm: (initial = null, id = null) => setPanel({ mode: 'form', initial, id }),
+    openIncome: (id) => setPanel({ mode: 'income-view', id }),
+    openIncomeForm: (initial = null, id = null) => setPanel({ mode: 'income-form', initial, id }),
     closePanel: () => setPanel(null),
   };
 
-  const panelRow = panel?.id ? rows.find((r) => r.id === panel.id) : null;
+  const isIncomePanel = panel?.mode?.startsWith('income');
+  const isForm = panel?.mode === 'form' || panel?.mode === 'income-form';
+  const panelRow = panel?.id ? (isIncomePanel ? income : rows).find((r) => r.id === panel.id) : null;
+  const panelLabel = !panel
+    ? ''
+    : isIncomePanel
+      ? isForm
+        ? panel.id ? 'Edit income' : 'Add income'
+        : 'Income details'
+      : isForm
+        ? panel.id ? 'Edit bill' : 'Add a bill'
+        : 'Bill details';
 
   let page;
   if (loading && !rows.length) {
@@ -171,6 +221,7 @@ function Tracker({ role, onLogout }) {
       </div>
     );
   } else if (route.page === 'bills') page = <Bills key={JSON.stringify(route.query)} query={route.query} />;
+  else if (route.page === 'income') page = <Income />;
   else if (route.page === 'suppliers') page = <Suppliers />;
   else if (route.page === 'report') page = <Report />;
   else page = <Overview />;
@@ -182,14 +233,18 @@ function Tracker({ role, onLogout }) {
       </Shell>
 
       <Drawer
-        open={!!panel && (panel.mode === 'form' || !!panelRow)}
+        open={!!panel && (isForm || !!panelRow)}
         onClose={() => setPanel(null)}
-        label={panel?.mode === 'form' ? (panel.id ? 'Edit bill' : 'Add a bill') : 'Bill details'}
-        wide={panel?.mode === 'form'}
+        label={panelLabel}
+        wide={isForm}
       >
         {panel?.mode === 'view' && panelRow && <BillDetail row={panelRow} />}
         {panel?.mode === 'form' && (
           <BillForm key={`${panel.id || 'new'}-${panel.initial?._dupe || ''}`} id={panel.id} initial={panel.initial} />
+        )}
+        {panel?.mode === 'income-view' && panelRow && <IncomeDetail row={panelRow} />}
+        {panel?.mode === 'income-form' && (
+          <IncomeForm key={`${panel.id || 'new'}-${panel.initial?._dupe || ''}`} id={panel.id} initial={panel.initial} />
         )}
       </Drawer>
 

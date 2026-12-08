@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const PAGES = ['overview', 'bills', 'suppliers', 'report'];
+export const PAGES = ['overview', 'bills', 'income', 'suppliers', 'report'];
 
 function parse() {
   const raw = window.location.hash.replace(/^#\/?/, '');

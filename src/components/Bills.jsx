@@ -475,7 +475,7 @@ export default function Bills({ query }) {
   );
 }
 
-function SortTh({ k, sort, onSort, children, className, align }) {
+export function SortTh({ k, sort, onSort, children, className, align }) {
   const active = sort.key === k;
   return (
     <th
@@ -502,7 +502,7 @@ function SortTh({ k, sort, onSort, children, className, align }) {
   );
 }
 
-function BulkSelect({ label, onPick, disabled, children }) {
+export function BulkSelect({ label, onPick, disabled, children }) {
   return (
     <select
       aria-label={label}
