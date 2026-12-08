@@ -179,7 +179,8 @@ export const isInvoiced = (r) => r.status === 'invoiced';
 /** Profit summary for a set of bills + income. Income counts trading money only. */
 export function inOut(bills, income) {
   const t = trading(income);
-  const moneyIn = sum(t);
+  // Money in = only money actually received. Invoices not yet paid are shown separately as "still to come in".
+  const moneyIn = sum(t.filter((r) => !isInvoiced(r)));
   const out = sum(bills);
   return {
     moneyIn,
@@ -224,6 +225,7 @@ export function incomeByCategoryGrouped(rows) {
 export function incomeByMonth(rows) {
   const out = {};
   for (const r of trading(rows)) {
+    if (isInvoiced(r)) continue;
     const k = monthKey(r.received_date);
     if (!k) continue;
     out[k] = (out[k] || 0) + num(r.amount);
