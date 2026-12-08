@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../lib/store';
-import { bizMeta } from '../lib/constants';
+import { bizMeta, catLabel } from '../lib/constants';
 import { byBusiness, bySupplier, isOwing, isPastDue, sum, toPayList } from '../lib/data';
 import { dateLabel, money, monthKey, monthLabel, pct, pctLabel, plural, shiftMonth, thisMonthKey } from '../lib/format';
 import { go, hrefFor } from '../lib/route';
@@ -246,35 +246,43 @@ export function ToPay({ rows, limit = 8, title = 'To pay' }) {
   );
 }
 
+// The 10 biggest single expenses (buying the businesses left out — that's set-up, shown in its own category).
 function TopSuppliers({ rows }) {
-  const list = useMemo(() => bySupplier(rows).sort((a, b) => b.total - a.total).slice(0, 10), [rows]);
-  const top = list[0]?.total || 0;
+  const { openBill } = useApp();
+  const list = useMemo(
+    () => rows.filter((r) => r.category !== 'acquisition').sort((a, b) => Number(b.amount) - Number(a.amount)).slice(0, 10),
+    [rows],
+  );
+  const top = Number(list[0]?.amount) || 0;
   return (
-    <Section title="Top 10 suppliers" aside={<a href={hrefFor('suppliers')} className="text-resort hover:underline">All suppliers</a>}>
+    <Section title="Top 10 expenses" aside={<a href={hrefFor('bills')} className="text-resort hover:underline">All bills</a>}>
       {!list.length ? (
-        <Empty title="No suppliers yet" />
+        <Empty title="No expenses yet" />
       ) : (
         <ol className="divide-y divide-line">
-          {list.map((s, i) => (
-            <li key={s.key}>
+          {list.map((r, i) => (
+            <li key={r.id}>
               <button
                 type="button"
-                onClick={() => go('bills', { supplier: s.name })}
+                onClick={() => openBill(r.id)}
                 className="flex w-full items-center gap-3 px-5 py-2.5 text-left hover:bg-page"
               >
                 <span className="w-5 shrink-0 text-right text-sm text-muted tabular-nums">{i + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{s.name}</span>
+                  <span className="block truncate font-medium">{r.supplier}</span>
+                  <span className="block truncate text-xs text-muted">
+                    {catLabel(r.category)} · {dateLabel(r.invoice_date)}
+                  </span>
                   <span className="mt-1 block h-1.5 rounded-full bg-wash">
                     <span
                       className="block h-full rounded-full"
-                      style={{ width: `${pct(s.total, top)}%`, background: bizMeta(s.mainBiz).color }}
+                      style={{ width: `${pct(Number(r.amount), top)}%`, background: bizMeta(r.business_unit).color }}
                     />
                   </span>
                 </span>
                 <span className="shrink-0 text-right tabular-nums">
-                  <span className="block font-medium">{money(s.total)}</span>
-                  <span className="block text-xs text-muted">{plural(s.count, 'bill')}</span>
+                  <span className="block font-medium">{money(r.amount)}</span>
+                  <StatusBadge status={r.status} />
                 </span>
               </button>
             </li>
