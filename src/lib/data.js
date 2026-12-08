@@ -57,10 +57,11 @@ export function byMonth(rows) {
   return out;
 }
 
-/** One entry per supplier name (case-insensitive). */
+/** One entry per supplier name (case-insensitive). Buying the businesses is not a supplier, so it is left out. */
 export function bySupplier(rows) {
   const map = new Map();
   for (const r of rows) {
+    if (r.category === 'acquisition') continue;
     const name = (r.supplier || 'Unknown').trim();
     const key = name.toLowerCase();
     let s = map.get(key);

@@ -12,7 +12,7 @@ Expense/invoice tracker for Nationwide Projects Investments (NPI). Tracks invoic
 
 ## Auth
 
-- Admin password: `npi2026admin` (full CRUD + reports)
+- Admin PIN: `0346` (was npi2026admin until 8 Dec 2026) (full CRUD + reports)
 - Partner password: `npi2026view` (view-only + reports)
 - Checked on the server: every API call sends header `X-NPI-Pass`; `?action=login` returns the role. Write actions need admin.
 - The password is kept in sessionStorage (`npi_pass`)
