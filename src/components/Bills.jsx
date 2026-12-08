@@ -330,6 +330,7 @@ export default function Bills({ query }) {
                   <th className="px-3 py-3 font-medium">Paid by</th>
                   <SortTh k="status" sort={sort} onSort={toggleSort}>Status</SortTh>
                   <SortTh k="amount" sort={sort} onSort={toggleSort} className="pr-5" align="right">Amount</SortTh>
+                  {isAdmin && <th className="w-20 py-3 pr-4"><span className="sr-only">Remove</span></th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -372,6 +373,20 @@ export default function Bills({ query }) {
                         <StatusBadge status={r.status} />
                       </td>
                       <td className="py-3 pr-5 pl-3 text-right font-medium whitespace-nowrap tabular-nums">{money(r.amount)}</td>
+                      {isAdmin && (
+                        <td className="py-2.5 pr-4" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelected(new Set([r.id]));
+                              setConfirmDelete(true);
+                            }}
+                            className="rounded px-2 py-1 text-sm text-overdue hover:bg-[#fbeceb]"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -382,6 +397,7 @@ export default function Bills({ query }) {
                     Total of {plural(filtered.length, 'bill')} shown
                   </td>
                   <td className="py-3 pr-5 text-right font-semibold tabular-nums">{money(total)}</td>
+                  {isAdmin && <td />}
                 </tr>
               </tfoot>
             </table>
