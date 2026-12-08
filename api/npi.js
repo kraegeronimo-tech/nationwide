@@ -17,7 +17,54 @@ function cors(res) {
 // Passwords live on the server only. Admin can change data; partner can only read.
 const ADMIN_PASS = process.env.NPI_ADMIN_PASS || '0346';
 const VIEW_PASS = process.env.NPI_VIEW_PASS || 'npi2026view';
-const WRITE_ACTIONS = new Set(['setup', 'create', 'update', 'delete']);
+const WRITE_ACTIONS = new Set(['setup', 'create', 'update', 'delete', 'income-create', 'income-update', 'income-delete']);
+
+// ─── INCOME (table npi_income) ───────────────────────────
+const INCOME_FIELDS = ['received_date', 'source', 'description', 'amount', 'gst_amount', 'business_unit', 'category', 'method', 'reference', 'status', 'notes'];
+function pickIncome(body) {
+  const out = {};
+  for (const k of INCOME_FIELDS) if (body[k] !== undefined) out[k] = body[k] === '' ? null : body[k];
+  if (out.amount !== undefined) out.amount = parseFloat(out.amount) || 0;
+  if (out.gst_amount !== undefined) out.gst_amount = out.gst_amount == null ? null : parseFloat(out.gst_amount);
+  return out;
+}
+async function uploadIncomeFile(id, body) {
+  if (!body.file_base64 || !body.file_name) return {};
+  const path = `npi-income/${id}/${Date.now()}-${body.file_name}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, Buffer.from(body.file_base64, 'base64'), { contentType: body.file_type || 'application/octet-stream', upsert: false });
+  if (error) return {};
+  return { file_url: supabase.storage.from(BUCKET).getPublicUrl(path).data?.publicUrl, file_name: body.file_name };
+}
+async function handleIncome(action, req, res) {
+  if (action === 'income-list') {
+    const { data, error } = await supabase.from('npi_income').select('*').order('received_date', { ascending: false }).limit(5000);
+    if (error) throw error;
+    return res.json({ income: data });
+  }
+  const body = req.body || {};
+  if (action === 'income-create') {
+    if (!body.received_date || !body.source || body.amount === undefined) return res.status(400).json({ error: 'Date, from and amount are needed' });
+    const { data, error } = await supabase.from('npi_income').insert(pickIncome(body)).select().single();
+    if (error) throw error;
+    const file = await uploadIncomeFile(data.id, body);
+    if (file.file_url) { const r = await supabase.from('npi_income').update(file).eq('id', data.id).select().single(); return res.status(201).json({ income: r.data }); }
+    return res.status(201).json({ income: data });
+  }
+  if (action === 'income-update') {
+    if (!body.id) return res.status(400).json({ error: 'id is required' });
+    const fields = { ...pickIncome(body), ...(await uploadIncomeFile(body.id, body)), updated_at: new Date().toISOString() };
+    const { data, error } = await supabase.from('npi_income').update(fields).eq('id', body.id).select().single();
+    if (error) throw error;
+    return res.json({ income: data });
+  }
+  if (action === 'income-delete') {
+    const { id } = req.query;
+    if (!id) return res.status(400).json({ error: 'id query param required' });
+    const { error } = await supabase.from('npi_income').delete().eq('id', id);
+    if (error) throw error;
+    return res.json({ deleted: true });
+  }
+}
 
 function roleOf(req) {
   const p = req.headers['x-npi-pass'] || '';
@@ -37,6 +84,7 @@ export default async function handler(req, res) {
   if (WRITE_ACTIONS.has(action) && role !== 'admin') return res.status(403).json({ error: 'View-only login' });
 
   try {
+    if (String(action).startsWith('income-')) return await handleIncome(action, req, res);
     switch (action) {
       case 'setup':
         return await handleSetup(req, res);
