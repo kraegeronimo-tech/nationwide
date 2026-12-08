@@ -1,74 +1,51 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
 
 @theme {
-  --color-navy: #0B1120;
-  --color-navy-light: #162036;
-  --color-navy-lighter: #1E2D4A;
-  --color-navy-surface: #243351;
-  --color-slate-dim: #334155;
-  --color-slate-muted: #64748B;
-  --color-green-accent: #10B981;
-  --color-green-dim: #065F46;
-  --color-amber-accent: #F59E0B;
-  --color-amber-dim: #92400E;
-  --color-red-accent: #EF4444;
-  --color-red-dim: #991B1B;
-  --color-blue-accent: #3B82F6;
-  --color-blue-dim: #1E40AF;
+  --color-page: #F2F5F4;
+  --color-surface: #FFFFFF;
+  --color-ink: #12343B;
+  --color-muted: #5B7378;
+  --color-line: #D5DFDD;
+  --color-wash: #E8EEEC;
 
-  --font-body: "Inter Variable", system-ui, sans-serif;
-}
+  --color-grocery: #3F8F4E;
+  --color-resort: #1F7A8C;
+  --color-servo: #E0762B;
+  --color-shared: #6B5CA5;
 
-html {
-  scroll-behavior: smooth;
+  --color-owing: #C98A0B;
+  --color-overdue: #C2362F;
+  --color-paid: #3F8F4E;
+
+  --font-display: "Familjen Grotesk", "Public Sans", system-ui, sans-serif;
+  --font-sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-body {
-  font-family: var(--font-body);
-  margin: 0;
-  background: var(--color-navy);
-  color: #E2E8F0;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-resort);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: #CFE6EA;
+    color: var(--color-ink);
+  }
+  input[type="checkbox"] {
+    accent-color: var(--color-ink);
+  }
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--color-navy);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--color-slate-dim);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-blue-accent);
-}
-
-::selection {
-  background: var(--color-blue-accent);
-  color: white;
-}
-
-/* Tabular numbers for financial data */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Drag-drop zone */
-.drop-zone-active {
-  border-color: var(--color-blue-accent) !important;
-  background: rgba(59, 130, 246, 0.08) !important;
-}
-
-/* Custom input styles */
-input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.7);
-}
-
-/* Print styles */
-@media print {
-  body { background: white; color: black; }
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
