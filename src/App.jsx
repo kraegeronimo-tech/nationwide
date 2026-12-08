@@ -9,12 +9,12 @@ const PASS_KEY = 'npi_pass';
 const BUSINESS_UNITS = [
   { value: 'grocery', label: 'Grocery', color: '#10B981', bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/30' },
   { value: 'resort', label: 'Resort', color: '#3B82F6', bg: 'bg-blue-500/10', text: 'text-blue-400', border: 'border-blue-500/30' },
-  { value: 'servo', label: 'Servo', color: '#F59E0B', bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/30' },
-  { value: 'npi', label: 'NPI', color: '#A855F7', bg: 'bg-purple-500/10', text: 'text-purple-400', border: 'border-purple-500/30' },
+  { value: 'servo', label: 'Fuel Station', color: '#F59E0B', bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/30' },
+  { value: 'npi', label: 'NPI (shared)', color: '#A855F7', bg: 'bg-purple-500/10', text: 'text-purple-400', border: 'border-purple-500/30' },
 ];
 
 const CATEGORIES = [
-  'inventory', 'logistics', 'food', 'utilities', 'maintenance', 'supplies', 'fuel', 'wages',
+  'stock', 'inventory', 'freight', 'logistics', 'food', 'utilities', 'maintenance', 'supplies', 'fuel', 'wages',
   'rent', 'insurance', 'cleaning', 'equipment', 'transport',
   'travel', 'legal', 'accounting', 'marketing', 'general', 'other'
 ];
@@ -169,7 +169,7 @@ function LoginScreen({ onLogin }) {
           </form>
 
           <p className="text-center text-slate-muted text-xs mt-6">
-            Grocery &middot; Resort &middot; Servo
+            Grocery &middot; Resort &middot; Fuel Station
           </p>
         </div>
       </motion.div>
