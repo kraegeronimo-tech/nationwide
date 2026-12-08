@@ -4,8 +4,7 @@ import jsPDF from 'jspdf';
 
 // ─── CONFIG ──────────────────────────────────────────────
 const API = '/api/npi';
-const ADMIN_PASS = 'npi2026admin';
-const VIEW_PASS = 'npi2026view';
+const PASS_KEY = 'npi_pass';
 
 const BUSINESS_UNITS = [
   { value: 'grocery', label: 'Grocery', color: '#10B981', bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/30' },
@@ -55,7 +54,7 @@ async function api(action, opts = {}) {
     }
   }
 
-  const fetchOpts = { method, headers: {} };
+  const fetchOpts = { method, headers: { 'X-NPI-Pass': opts.pass ?? sessionStorage.getItem(PASS_KEY) ?? '' } };
   if (body) {
     fetchOpts.headers['Content-Type'] = 'application/json';
     fetchOpts.body = JSON.stringify(body);
@@ -71,15 +70,17 @@ async function api(action, opts = {}) {
 
 // ─── APP ─────────────────────────────────────────────────
 export default function App() {
-  const [role, setRole] = useState(() => sessionStorage.getItem('npi_role') || null);
+  const [role, setRole] = useState(() => (sessionStorage.getItem(PASS_KEY) && sessionStorage.getItem('npi_role')) || null);
   const [tab, setTab] = useState('dashboard');
 
-  const handleLogin = (r) => {
+  const handleLogin = (r, pass) => {
+    sessionStorage.setItem(PASS_KEY, pass);
     sessionStorage.setItem('npi_role', r);
     setRole(r);
   };
 
   const handleLogout = () => {
+    sessionStorage.removeItem(PASS_KEY);
     sessionStorage.removeItem('npi_role');
     setRole(null);
   };
@@ -123,16 +124,12 @@ function LoginScreen({ onLogin }) {
     setLoading(true);
     setError('');
 
-    setTimeout(() => {
-      if (pass === ADMIN_PASS) {
-        onLogin('admin');
-      } else if (pass === VIEW_PASS) {
-        onLogin('partner');
-      } else {
+    api('login', { pass })
+      .then(({ role }) => onLogin(role, pass))
+      .catch(() => {
         setError('Invalid password');
         setLoading(false);
-      }
-    }, 400);
+      });
   };
 
   return (

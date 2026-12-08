@@ -11,7 +11,19 @@ const STORAGE_PATH = 'npi-invoices';
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-NPI-Pass');
+}
+
+// Passwords live on the server only. Admin can change data; partner can only read.
+const ADMIN_PASS = process.env.NPI_ADMIN_PASS || 'npi2026admin';
+const VIEW_PASS = process.env.NPI_VIEW_PASS || 'npi2026view';
+const WRITE_ACTIONS = new Set(['setup', 'create', 'update', 'delete']);
+
+function roleOf(req) {
+  const p = req.headers['x-npi-pass'] || '';
+  if (p === ADMIN_PASS) return 'admin';
+  if (p === VIEW_PASS) return 'partner';
+  return null;
 }
 
 export default async function handler(req, res) {
@@ -19,6 +31,10 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const { action } = req.query;
+  const role = roleOf(req);
+  if (!role) return res.status(401).json({ error: 'Wrong password' });
+  if (action === 'login') return res.status(200).json({ role });
+  if (WRITE_ACTIONS.has(action) && role !== 'admin') return res.status(403).json({ error: 'View-only login' });
 
   try {
     switch (action) {
