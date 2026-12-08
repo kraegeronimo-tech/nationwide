@@ -7,14 +7,15 @@ Expense/invoice tracker for Nationwide Projects Investments (NPI). Tracks invoic
 - React 19 + Vite 8 + Tailwind CSS 4
 - Supabase (PostgreSQL backend, shared DB with nwpi-pm)
 - jsPDF for PDF report export
-- framer-motion for page transitions
-- Single-page app (no router)
+- framer-motion for the side panel only
+- Hash routes (#/overview, #/bills, #/suppliers, #/report); code in src/components + src/lib (rebuilt 8 Dec 2026, Partner Share removed)
 
 ## Auth
 
 - Admin password: `npi2026admin` (full CRUD + reports)
 - Partner password: `npi2026view` (view-only + reports)
-- Stored in sessionStorage
+- Checked on the server: every API call sends header `X-NPI-Pass`; `?action=login` returns the role. Write actions need admin.
+- The password is kept in sessionStorage (`npi_pass`)
 
 ## Database
 

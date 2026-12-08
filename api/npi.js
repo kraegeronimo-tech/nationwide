@@ -15,7 +15,7 @@ function cors(res) {
 }
 
 // Passwords live on the server only. Admin can change data; partner can only read.
-const ADMIN_PASS = process.env.NPI_ADMIN_PASS || 'npi2026admin';
+const ADMIN_PASS = process.env.NPI_ADMIN_PASS || '0346';
 const VIEW_PASS = process.env.NPI_VIEW_PASS || 'npi2026view';
 const WRITE_ACTIONS = new Set(['setup', 'create', 'update', 'delete']);
 
